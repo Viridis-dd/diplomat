@@ -21,6 +21,7 @@
     scores: emptyScores(),
     history: [],
     nickname: readNickname(),
+    orders: makeOrders(),
     result: null
   };
 
@@ -91,6 +92,34 @@
 
   function currentScene() {
     return SCENES[state.sceneIndex];
+  }
+
+  function shuffleCopy(list) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const temp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = temp;
+    }
+    return copy;
+  }
+
+  function makeOrders() {
+    return SCENES.map((scene) => ({
+      action: shuffleCopy(scene.actionOptions.map((_, index) => index)),
+      speech: shuffleCopy(scene.speechOptions.map((_, index) => index))
+    }));
+  }
+
+  function optionOrder(kind) {
+    const sceneOrders = state.orders[state.sceneIndex];
+    if (sceneOrders && Array.isArray(sceneOrders[kind])) {
+      return sceneOrders[kind];
+    }
+    const scene = currentScene();
+    const options = kind === 'action' ? scene.actionOptions : scene.speechOptions;
+    return options.map((_, index) => index);
   }
 
   function getShareUrl() {
@@ -299,7 +328,7 @@
       '</strong></div>' +
       '</article>' +
       '<div class="actions"><button class="btn btn-primary btn-wide" type="button" data-action="to-action">进入抉择 <span aria-hidden="true">→</span></button></div>' +
-      '<p class="inline-note">教学情境改编 · 非真实对话记录</p>' +
+      '<p class="inline-note">教学情境改编 · 非真实对话记录 · 选项顺序每局随机</p>' +
       '</div>' +
       '</main>';
   }
@@ -325,16 +354,17 @@
       '</p>' +
       '</header>' +
       '<div class="options" role="group" aria-label="行动选项">' +
-      scene.actionOptions
-        .map(
-          (option, index) =>
+      optionOrder('action')
+        .map((optionIndex, displayIndex) => {
+          const option = scene.actionOptions[optionIndex];
+          return (
             '<button class="option" type="button" data-action="choose-action" data-index="' +
-            index +
+            optionIndex +
             '" style="--i:' +
-            index +
+            displayIndex +
             '">' +
             '<span class="option-key">' +
-            LETTERS[index] +
+            LETTERS[displayIndex] +
             '</span>' +
             '<span class="option-body"><strong>' +
             escapeHtml(option.title) +
@@ -343,10 +373,11 @@
             '</span></span>' +
             '<span class="option-arrow" aria-hidden="true">→</span>' +
             '</button>'
-        )
+          );
+        })
         .join('') +
       '</div>' +
-      '<p class="inline-note">没有标准答案 · 每一种选择都会留下回响</p>' +
+      '<p class="inline-note">选项顺序每局随机 · 没有标准答案，只有取舍</p>' +
       '</div>' +
       '</main>';
   }
@@ -376,25 +407,28 @@
       escapeHtml(action.title) +
       '</strong></div>' +
       '<div class="options options-quotes" role="group" aria-label="发言选项">' +
-      scene.speechOptions
-        .map(
-          (option, index) =>
+      optionOrder('speech')
+        .map((optionIndex, displayIndex) => {
+          const option = scene.speechOptions[optionIndex];
+          return (
             '<button class="option option-quote" type="button" data-action="choose-speech" data-index="' +
-            index +
+            optionIndex +
             '" style="--i:' +
-            index +
+            displayIndex +
             '">' +
             '<span class="option-key">' +
-            LETTERS[index] +
+            LETTERS[displayIndex] +
             '</span>' +
             '<span class="option-body"><span class="quote-text">' +
             escapeHtml(option.text) +
             '</span></span>' +
             '<span class="option-arrow" aria-hidden="true">→</span>' +
             '</button>'
-        )
+          );
+        })
         .join('') +
       '</div>' +
+      '<p class="inline-note">选项顺序每局随机 · 没有标准台词，只有立场与分寸</p>' +
       '<div class="back-row"><button class="text-link" type="button" data-action="back-action">← 重新选择行动</button></div>' +
       '</div>' +
       '</main>';
@@ -467,14 +501,13 @@
   }
 
   function chooseTitle(dims, overall, sorted) {
-    const allHarmony =
-      state.history.length === SCENES.length &&
-      state.history.every((entry) => entry.action.harmony && entry.speech.harmony);
-    if (allHarmony) {
+    const minimum = Math.min.apply(null, DIM_ORDER.map((key) => dims[key]));
+    const community = CONFIG.titleThresholds.community;
+    const hexagon = CONFIG.titleThresholds.hexagon;
+    if (overall >= community.overall && minimum >= community.minimum) {
       return CONFIG.titles.community;
     }
-    const minimum = Math.min.apply(null, DIM_ORDER.map((key) => dims[key]));
-    if (overall >= 90 && minimum >= 85) {
+    if (overall >= hexagon.overall && minimum >= hexagon.minimum) {
       return CONFIG.titles.hexagon;
     }
     const pair = [sorted[0], sorted[1]]
@@ -494,9 +527,9 @@
     const lowKey = sorted[sorted.length - 1];
     const title = chooseTitle(dims, overall, sorted);
     const note =
-      overall >= 90
+      overall >= CONFIG.overallThresholds.high
         ? CONFIG.overallNotes.high
-        : overall >= 75
+        : overall >= CONFIG.overallThresholds.good
           ? CONFIG.overallNotes.good
           : CONFIG.overallNotes.growing;
     let advice;
@@ -1263,6 +1296,7 @@
     state.pendingSpeech = null;
     state.scores = emptyScores();
     state.history = [];
+    state.orders = makeOrders();
     state.result = null;
     if (!keepNickname) {
       state.nickname = '';
