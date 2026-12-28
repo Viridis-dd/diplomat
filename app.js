@@ -16,8 +16,7 @@
   const state = {
     view: 'home',
     sceneIndex: 0,
-    pendingAction: null,
-    pendingSpeech: null,
+    pendingOption: null,
     scores: emptyScores(),
     history: [],
     nickname: readNickname(),
@@ -47,11 +46,9 @@
   function computeMaxScores() {
     const max = emptyScores();
     SCENES.forEach((scene) => {
-      ['actionOptions', 'speechOptions'].forEach((group) => {
-        DIM_ORDER.forEach((key) => {
-          const values = scene[group].map((option) => option.scores[key] || 0);
-          max[key] += Math.max.apply(null, values);
-        });
+      DIM_ORDER.forEach((key) => {
+        const values = scene.options.map((option) => option.scores[key] || 0);
+        max[key] += Math.max.apply(null, values);
       });
     });
     return max;
@@ -106,20 +103,16 @@
   }
 
   function makeOrders() {
-    return SCENES.map((scene) => ({
-      action: shuffleCopy(scene.actionOptions.map((_, index) => index)),
-      speech: shuffleCopy(scene.speechOptions.map((_, index) => index))
-    }));
+    return SCENES.map((scene) => shuffleCopy(scene.options.map((_, index) => index)));
   }
 
-  function optionOrder(kind) {
+  function optionOrder() {
     const sceneOrders = state.orders[state.sceneIndex];
-    if (sceneOrders && Array.isArray(sceneOrders[kind])) {
-      return sceneOrders[kind];
+    if (Array.isArray(sceneOrders)) {
+      return sceneOrders;
     }
     const scene = currentScene();
-    const options = kind === 'action' ? scene.actionOptions : scene.speechOptions;
-    return options.map((_, index) => index);
+    return scene.options.map((_, index) => index);
   }
 
   function getShareUrl() {
@@ -179,7 +172,9 @@
       '</span>' +
       '<span class="brand-text"><strong>' +
       escapeHtml(CONFIG.title) +
-      '</strong><small>DIPLOMAT&rsquo;S PATH</small></span>' +
+      '</strong><small>' +
+      escapeHtml(CONFIG.brandEn || 'DIPLOMAT&rsquo;S PATH') +
+      '</small></span>' +
       '</div>'
     );
   }
@@ -216,7 +211,9 @@
       '</div>' +
       '<span class="progress-label">' +
       escapeHtml(SCENES[sceneIndex].act) +
-      ' / 共五幕</span>' +
+      ' / 共' +
+      SCENES.length +
+      '幕</span>' +
       '</div>'
     );
   }
@@ -225,7 +222,11 @@
     return (
       '<footer class="footer">' +
       '<p>本作品为课程学习用情景模拟，情节基于公开真实案例进行教学化改编，人物、对白与选项不代表官方表述。</p>' +
-      '<p class="footer-meta">外交官之路 · 全面推进中国特色大国外交 · 五幕互动</p>' +
+      '<p class="footer-meta">' +
+      escapeHtml(CONFIG.title) +
+      ' · 全面推进中国特色大国外交 · ' +
+      SCENES.length +
+      '幕互动</p>' +
       '</footer>'
     );
   }
@@ -245,30 +246,44 @@
       '<p class="eyebrow"><span class="eyebrow-rule"></span>' +
       escapeHtml(CONFIG.theme) +
       '</p>' +
-      '<h1 class="hero-title">外交官<span>之路</span></h1>' +
-      '<p class="hero-subtitle">五幕大国外交 · 情景互动</p>' +
-      '<p class="hero-desc">你将以青年外交官的身份，走进新闻发布会、斡旋谈判、撤侨现场、发展合作与气候峰会。没有标准答案，只有立场、分寸与选择。</p>' +
+      '<h1 class="hero-title">' +
+      escapeHtml(CONFIG.heroLead) +
+      '<span>' +
+      escapeHtml(CONFIG.heroAccent) +
+      '</span></h1>' +
+      '<p class="hero-subtitle">' +
+      escapeHtml(CONFIG.heroSubtitle) +
+      '</p>' +
+      '<p class="hero-desc">' +
+      escapeHtml(CONFIG.heroDesc) +
+      '</p>' +
       '<div class="hero-meta" aria-label="游戏信息">' +
-      '<span><b>5</b> 幕现场</span>' +
-      '<span><b>10</b> 次抉择</span>' +
-      '<span><b>≈5</b> 分钟</span>' +
+      '<span><b>' +
+      SCENES.length +
+      '</b> 幕现场</span>' +
+      '<span><b>' +
+      SCENES.length +
+      '</b> 次抉择</span>' +
+      '<span><b>≈2</b> 分钟</span>' +
       '</div>' +
       '</div>' +
       '<aside class="start-card" aria-label="开始游戏">' +
-      '<div class="card-topline"><span class="mini-seal">外交档案</span><span class="card-code">DIPLOMATIC FILE / 05</span></div>' +
-      '<h2>准备好了吗，<br><em>青年外交官？</em></h2>' +
-      '<p class="start-desc">每一次行动与发言，都将被写进你的外交档案。</p>' +
+      '<div class="card-topline"><span class="mini-seal">外交档案</span><span class="card-code">DIPLOMATIC FILE / ' +
+      String(SCENES.length).padStart(2, '0') +
+      '</span></div>' +
+      '<h2>准备好了吗，<br><em>铁路外交官？</em></h2>' +
+      '<p class="start-desc">四次选择，为这条铁路写下你的外交答卷。</p>' +
       '<div class="field">' +
       '<label for="nickname">外交官代号 <span>选填</span></label>' +
-      '<input id="nickname" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="例如：小刘大使" value="' +
+      '<input id="nickname" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="例如：小刘协调员" value="' +
       nickname +
       '" />' +
       '</div>' +
-      '<button class="btn btn-primary btn-block" type="button" data-action="start">开始履职 <span aria-hidden="true">→</span></button>' +
-      '<p class="card-micro">约 5 分钟 · 无需登录 · 结果仅保存在本机</p>' +
+      '<button class="btn btn-primary btn-block" type="button" data-action="start">开始出发 <span aria-hidden="true">→</span></button>' +
+      '<p class="card-micro">约 2 分钟 · 无需登录 · 结果仅保存在本机</p>' +
       '</aside>' +
       '</section>' +
-      '<section class="home-ribbon" aria-label="五幕概览">' +
+      '<section class="home-ribbon" aria-label="四幕概览">' +
       SCENES.map(
         (scene, index) =>
           '<div class="ribbon-item"><span class="ribbon-num">' +
@@ -289,7 +304,11 @@
 
   function sceneTopbar(scene) {
     return topbar(
-      '<span class="top-chapter">' + escapeHtml(scene.act) + ' / 共五幕</span>'
+      '<span class="top-chapter">' +
+        escapeHtml(scene.act) +
+        ' / 共' +
+        SCENES.length +
+        '幕</span>'
     );
   }
 
@@ -327,13 +346,13 @@
       escapeHtml(scene.mission) +
       '</strong></div>' +
       '</article>' +
-      '<div class="actions"><button class="btn btn-primary btn-wide" type="button" data-action="to-action">进入抉择 <span aria-hidden="true">→</span></button></div>' +
+      '<div class="actions"><button class="btn btn-primary btn-wide" type="button" data-action="to-choice">进入抉择 <span aria-hidden="true">→</span></button></div>' +
       '<p class="inline-note">教学情境改编 · 非真实对话记录 · 选项顺序每局随机</p>' +
       '</div>' +
       '</main>';
   }
 
-  function renderAction() {
+  function renderChoice() {
     const scene = currentScene();
     app.innerHTML =
       '<main class="screen screen-scene" id="main">' +
@@ -345,20 +364,20 @@
       escapeHtml(scene.act) +
       ' · ' +
       escapeHtml(scene.title) +
-      '</span><span>决策 1 / 2</span></p>' +
+      '</span><span>本幕抉择</span></p>' +
       '<h1 class="screen-title">' +
-      escapeHtml(scene.actionPrompt) +
+      escapeHtml(scene.prompt) +
       '</h1>' +
       '<p class="step-lead">' +
-      escapeHtml(scene.actionLead) +
+      escapeHtml(scene.lead) +
       '</p>' +
       '</header>' +
-      '<div class="options" role="group" aria-label="行动选项">' +
-      optionOrder('action')
+      '<div class="options" role="group" aria-label="本幕选项">' +
+      optionOrder()
         .map((optionIndex, displayIndex) => {
-          const option = scene.actionOptions[optionIndex];
+          const option = scene.options[optionIndex];
           return (
-            '<button class="option" type="button" data-action="choose-action" data-index="' +
+            '<button class="option" type="button" data-action="choose-option" data-index="' +
             optionIndex +
             '" style="--i:' +
             displayIndex +
@@ -382,62 +401,9 @@
       '</main>';
   }
 
-  function renderSpeech() {
+  function renderFeedback() {
     const scene = currentScene();
-    const action = scene.actionOptions[state.pendingAction];
-    app.innerHTML =
-      '<main class="screen screen-scene" id="main">' +
-      '<div class="container">' +
-      sceneTopbar(scene) +
-      progressMarkup(state.sceneIndex) +
-      '<header class="step-head">' +
-      '<p class="step-kicker"><span>' +
-      escapeHtml(scene.act) +
-      ' · ' +
-      escapeHtml(scene.title) +
-      '</span><span>决策 2 / 2</span></p>' +
-      '<h1 class="screen-title">' +
-      escapeHtml(scene.speechPrompt) +
-      '</h1>' +
-      '<p class="step-lead">' +
-      escapeHtml(scene.speechLead) +
-      '</p>' +
-      '</header>' +
-      '<div class="recap-pill"><span class="recap-label">你的行动</span><strong>' +
-      escapeHtml(action.title) +
-      '</strong></div>' +
-      '<div class="options options-quotes" role="group" aria-label="发言选项">' +
-      optionOrder('speech')
-        .map((optionIndex, displayIndex) => {
-          const option = scene.speechOptions[optionIndex];
-          return (
-            '<button class="option option-quote" type="button" data-action="choose-speech" data-index="' +
-            optionIndex +
-            '" style="--i:' +
-            displayIndex +
-            '">' +
-            '<span class="option-key">' +
-            LETTERS[displayIndex] +
-            '</span>' +
-            '<span class="option-body"><span class="quote-text">' +
-            escapeHtml(option.text) +
-            '</span></span>' +
-            '<span class="option-arrow" aria-hidden="true">→</span>' +
-            '</button>'
-          );
-        })
-        .join('') +
-      '</div>' +
-      '<p class="inline-note">选项顺序每局随机 · 没有标准台词，只有立场与分寸</p>' +
-      '<div class="back-row"><button class="text-link" type="button" data-action="back-action">← 重新选择行动</button></div>' +
-      '</div>' +
-      '</main>';
-  }
-
-  function renderReaction() {
-    const scene = currentScene();
-    const action = scene.actionOptions[state.pendingAction];
-    const speech = scene.speechOptions[state.pendingSpeech];
+    const option = scene.options[state.pendingOption];
     const isLast = state.sceneIndex === SCENES.length - 1;
     app.innerHTML =
       '<main class="screen screen-scene" id="main">' +
@@ -448,29 +414,36 @@
       '<p class="step-kicker"><span>' +
       escapeHtml(scene.act) +
       ' · 现场回响</span><span>' +
-      (isLast ? '最后一幕' : '决策完成') +
+      (isLast ? '最后一幕' : '本幕完成') +
       '</span></p>' +
       '<h1 class="screen-title">你的选择，正在产生回响。</h1>' +
       '</header>' +
       '<article class="echo-panel">' +
       '<div class="echo-selected">' +
-      '<div class="echo-line"><span class="label">你的行动</span><strong>' +
-      escapeHtml(action.title) +
+      '<div class="echo-line"><span class="label">你的选择</span><strong>' +
+      escapeHtml(option.title) +
       '</strong></div>' +
-      '<div class="echo-line"><span class="label">你的发言</span><blockquote>' +
-      escapeHtml(speech.text) +
+      '<div class="echo-line"><span class="label">你的答案</span><blockquote>' +
+      escapeHtml(option.text) +
       '</blockquote></div>' +
       '</div>' +
       '<div class="echo-outcome">' +
       '<p>' +
-      escapeHtml(action.outcome) +
+      escapeHtml(option.outcome) +
       '</p><p>' +
-      escapeHtml(speech.echo) +
+      escapeHtml(option.review) +
       '</p>' +
       '</div>' +
+      '<div class="echo-knowledge"><span class="label">' +
+      escapeHtml(scene.knowledge.title) +
+      '</span><div class="chips">' +
+      scene.knowledge.terms
+        .map((term) => '<span class="chip">' + escapeHtml(term) + '</span>')
+        .join('') +
+      '</div></div>' +
       '</article>' +
       '<div class="actions actions-split">' +
-      '<button class="text-link" type="button" data-action="back-speech">← 重新斟酌发言</button>' +
+      '<button class="text-link" type="button" data-action="back-choice">← 重新选择</button>' +
       '<button class="btn btn-primary" type="button" data-action="next">' +
       (isLast ? '查看我的外交档案' : '进入下一幕') +
       ' <span aria-hidden="true">→</span></button>' +
@@ -503,12 +476,11 @@
   function chooseTitle(dims, overall, sorted) {
     const minimum = Math.min.apply(null, DIM_ORDER.map((key) => dims[key]));
     const community = CONFIG.titleThresholds.community;
-    const hexagon = CONFIG.titleThresholds.hexagon;
     if (overall >= community.overall && minimum >= community.minimum) {
       return CONFIG.titles.community;
     }
-    if (overall >= hexagon.overall && minimum >= hexagon.minimum) {
-      return CONFIG.titles.hexagon;
+    if (overall < CONFIG.youthThreshold) {
+      return CONFIG.titles.youth;
     }
     const pair = [sorted[0], sorted[1]]
       .sort((a, b) => DIM_ORDER.indexOf(a) - DIM_ORDER.indexOf(b))
@@ -535,7 +507,7 @@
     let advice;
     if (topKey === lowKey) {
       advice =
-        '五个维度发展均衡，没有明显短板。继续保持这份清醒与热忱，你的外交之路会走得更远。';
+        '四个维度发展均衡，没有明显短板。继续保持这份清醒与热忱，你的外交之路会走得更远。';
     } else {
       advice =
         '在“' +
@@ -559,7 +531,8 @@
     const nickname = state.nickname.trim() || '青年外交官';
     let highlight = null;
     state.history.forEach((entry) => {
-      if (!highlight || entry.speech.scores.eloquence > highlight.speech.scores.eloquence) {
+      const score = entry.option.scores[topKey] || 0;
+      if (!highlight || score > (highlight.option.scores[topKey] || 0)) {
         highlight = entry;
       }
     });
@@ -596,7 +569,9 @@
     const cy = 142;
     const radius = 82;
     const labelRadius = 108;
-    const angles = [-90, -18, 54, 126, 198].map((degree) => (degree * Math.PI) / 180);
+    const angles = DIM_ORDER.map(
+      (_, index) => ((-90 + (360 / DIM_ORDER.length) * index) * Math.PI) / 180
+    );
     const point = (distance, index) => [
       cx + Math.cos(angles[index]) * distance,
       cy + Math.sin(angles[index]) * distance
@@ -658,14 +633,16 @@
 
     const labels = DIM_ORDER.map((key, index) => {
       const [x, y] = point(labelRadius, index);
-      const anchor = index === 0 ? 'middle' : index <= 2 ? 'start' : 'end';
+      const cos = Math.cos(angles[index]);
+      const sin = Math.sin(angles[index]);
+      const anchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end';
       let nameY;
-      if (index === 0) {
+      if (sin < -0.6) {
         nameY = y - 8;
-      } else if (index === 1 || index === 4) {
-        nameY = y - 4;
+      } else if (sin > 0.6) {
+        nameY = y + 18;
       } else {
-        nameY = y + 16;
+        nameY = y + 4;
       }
       return (
         '<text x="' +
@@ -691,7 +668,7 @@
       viewWidth +
       ' ' +
       viewHeight +
-      '" role="img" aria-label="五维画像雷达图">' +
+      '" role="img" aria-label="四维画像雷达图">' +
       rings +
       axes +
       '<polygon points="' +
@@ -756,26 +733,24 @@
           '" hidden>' +
           '<div class="acc-block"><span class="label">你的选择</span>' +
           '<p class="acc-choice-title">' +
-          escapeHtml(entry.action.title) +
+          escapeHtml(entry.option.title) +
           '</p>' +
           '<blockquote>' +
-          escapeHtml(entry.speech.text) +
+          escapeHtml(entry.option.text) +
           '</blockquote></div>' +
           '<div class="acc-block"><span class="label">现场回响</span><p>' +
-          escapeHtml(entry.action.outcome) +
-          '</p><p>' +
-          escapeHtml(entry.speech.echo) +
+          escapeHtml(entry.option.outcome) +
           '</p></div>' +
           '<div class="acc-block"><span class="label">点评</span><p>' +
-          escapeHtml(entry.action.review) +
-          '</p><p>' +
-          escapeHtml(entry.speech.review) +
+          escapeHtml(entry.option.review) +
           '</p></div>' +
           '<div class="acc-block acc-knowledge"><span class="label">' +
           escapeHtml(scene.knowledge.title) +
-          '</span><ul>' +
-          scene.knowledge.points.map((point) => '<li>' + escapeHtml(point) + '</li>').join('') +
-          '</ul></div>' +
+          '</span><div class="chips">' +
+          scene.knowledge.terms
+            .map((term) => '<span class="chip">' + escapeHtml(term) + '</span>')
+            .join('') +
+          '</div></div>' +
           '</div>' +
           '</article>'
         );
@@ -821,7 +796,7 @@
       '</div>' +
       '</section>' +
       '<section class="panel panel-dims">' +
-      '<div class="panel-head"><p class="eyebrow">FIVE DIMENSIONS</p><h2>五维画像</h2></div>' +
+      '<div class="panel-head"><p class="eyebrow">FOUR DIMENSIONS</p><h2>四维画像</h2></div>' +
       '<div class="dimension-layout">' +
       '<div class="radar-wrap">' +
       renderRadar(result.dims) +
@@ -845,13 +820,13 @@
       '</p></div>' +
       '</div>' +
       '<figure class="highlight-quote">' +
-      '<figcaption><span class="label">高光发言</span>' +
+      '<figcaption><span class="label">高光抉择</span>' +
       (highlightScene
         ? '<span>' + escapeHtml(highlightScene.act) + ' · ' + escapeHtml(highlightScene.title) + '</span>'
         : '') +
       '</figcaption>' +
       '<blockquote>' +
-      (result.highlight ? escapeHtml(result.highlight.speech.text) : '') +
+      (result.highlight ? escapeHtml(result.highlight.option.text) : '') +
       '</blockquote>' +
       '</figure>' +
       '<div class="declaration-card"><span class="label">我的外交宣言</span><p>' +
@@ -859,7 +834,7 @@
       '</p></div>' +
       '</section>' +
       '<section class="result-review">' +
-      '<div class="section-head"><div><p class="eyebrow">FIVE SCENES</p><h2>五幕回放</h2></div><button class="text-link" type="button" data-action="toggle-all">展开全部</button></div>' +
+      '<div class="section-head"><div><p class="eyebrow">FOUR SCENES</p><h2>四幕回放</h2></div><button class="text-link" type="button" data-action="toggle-all">展开全部</button></div>' +
       '<div class="accordion-list">' +
       renderAccordions() +
       '</div>' +
@@ -873,7 +848,7 @@
       '<div class="result-actions">' +
       '<button class="btn btn-primary" type="button" data-action="poster">生成外交档案海报</button>' +
       '<button class="btn btn-secondary" type="button" data-action="copy">复制总结</button>' +
-      '<button class="btn btn-secondary" type="button" data-action="replay">再走一条外交之路</button>' +
+      '<button class="btn btn-secondary" type="button" data-action="replay">再来一次</button>' +
       '</div>' +
       '<div class="result-home-row"><button class="text-link" type="button" data-action="home">返回首页</button></div>' +
       footerMarkup() +
@@ -987,11 +962,11 @@
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#d8b26f';
     ctx.font = '600 28px ' + sans;
-    ctx.fillText('外交官之路 · 五幕大国外交', M, 132);
+    ctx.fillText(CONFIG.title + ' · 四幕互动', M, 132);
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(244,239,228,.55)';
     ctx.font = '500 22px ' + sans;
-    ctx.fillText('DIPLOMATIC FILE / 05', W - M, 132);
+    ctx.fillText('DIPLOMATIC FILE / ' + String(SCENES.length).padStart(2, '0'), W - M, 132);
 
     ctx.strokeStyle = 'rgba(216,178,111,.26)';
     ctx.beginPath();
@@ -1038,11 +1013,11 @@
 
     ctx.fillStyle = '#f4efe4';
     ctx.font = '600 36px ' + serif;
-    ctx.fillText('五维画像', M, 742);
+    ctx.fillText('四维画像', M, 742);
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(244,239,228,.45)';
     ctx.font = '500 20px ' + sans;
-    ctx.fillText('FIVE DIMENSIONS', W - M, 740);
+    ctx.fillText('FOUR DIMENSIONS', W - M, 740);
     ctx.textAlign = 'left';
 
     const barsStartY = 790;
@@ -1097,7 +1072,7 @@
     if (declarationEnd < 1268 && result.highlight) {
       ctx.fillStyle = 'rgba(216,178,111,.9)';
       ctx.font = '500 28px ' + serif;
-      ctx.fillText('“' + result.highlight.speech.motto + '”', M, 1288);
+      ctx.fillText('“' + result.highlight.option.title + '”', M, 1288);
     }
 
     ctx.strokeStyle = 'rgba(216,178,111,.22)';
@@ -1120,23 +1095,27 @@
       (key) => DIMENSIONS[key].name + ' ' + result.dims[key]
     ).join(' · ');
     return (
-      '【外交官之路 · 五幕大国外交】\n' +
+      '【' +
+      CONFIG.title +
+      ' · ' +
+      CONFIG.heroSubtitle +
+      '】\n' +
       '我的外交官称号：' +
       result.title.title +
       '\n' +
       '综合表现：' +
       result.overall +
       ' / 100\n' +
-      '五维画像：' +
+      '四维画像：' +
       dims +
       '\n' +
       '我的外交宣言：' +
       result.declaration +
       '\n' +
       (result.highlight
-        ? '高光发言：' + result.highlight.speech.text + '\n'
+        ? '高光抉择：' + result.highlight.option.text + '\n'
         : '') +
-      '来走一条属于你的外交之路：' +
+      '来试试这场雅万高铁外交模拟：' +
       getShareUrl()
     );
   }
@@ -1189,11 +1168,11 @@
         '<p class="eyebrow">ABOUT THE SIMULATION</p>' +
         '<h2 class="modal-title" id="about-title">关于这场外交模拟</h2>' +
         '<div class="modal-body">' +
-        '<p>《外交官之路》是一份课程学习用的互动情景作品，围绕“全面推进中国特色大国外交”展开。你将以青年外交官的身份，经历五个外交现场，并在每一幕做出行动与发言两次选择。</p>' +
+        '<p>《雅万高铁外交记》是一份课程学习用的互动情景作品，围绕“全面推进中国特色大国外交”展开。你将以中方项目协调员的身份，走进雅万高铁从筹备到回望的四个外交环节，每个环节做出一次选择。</p>' +
         '<h3>你会经历什么</h3>' +
-        '<p>新闻发布会、斡旋谈判、撤侨行动、发展合作、全球治理。十个选择会从立场、策略、开放、人民情怀、表达风范五个维度被记录，最终生成一份属于你的“外交官档案”。</p>' +
+        '<p>对等协商、回应质疑、兼顾民生、总结示范。四次选择会从平等协商、合作共赢、民心相通、命运与共四个维度被记录，最终生成一份属于你的“外交官档案”。</p>' +
         '<h3>真实案例与教学化改编</h3>' +
-        '<p>游戏中的情景参考了共建“一带一路”合作实践、2023年沙特伊朗北京对话、也门与苏丹等撤侨行动、中老铁路等合作项目，以及气候变化《巴黎协定》与中国“双碳”目标。人物、对白、现场细节与部分情节为教学需要进行改编，不代表真实事件记录或官方表述。</p>' +
+        '<p>游戏以印度尼西亚雅万高铁为案例背景，围绕共建“一带一路”中的平等协商、合作共赢、民心相通与命运共同体理念进行教学化改编。为了便于课堂讨论，游戏不呈现具体金额、日期、工程数据和真实人物对白；人物、情节与选项均为教学简化，不代表真实谈判记录或官方表述。</p>' +
         '<h3>关于数据</h3>' +
         '<p>本页面是纯静态网页，没有后台，不收集、不上传个人信息。你的选择和评价只在这个浏览器中计算；代号仅保存在本机浏览器中。</p>' +
         '</div>' +
@@ -1229,7 +1208,9 @@
         '<div class="poster-actions">' +
         '<a class="btn btn-primary" href="' +
         dataUrl +
-        '" download="外交官之路-' +
+        '" download="' +
+        escapeHtml(CONFIG.title) +
+        '-' +
         safeFilename(result.title.title) +
         '.png">保存海报</a>' +
         '<button class="btn btn-secondary" type="button" data-action="close-modal">返回档案</button>' +
@@ -1292,8 +1273,7 @@
 
   function resetRun(keepNickname) {
     state.sceneIndex = 0;
-    state.pendingAction = null;
-    state.pendingSpeech = null;
+    state.pendingOption = null;
     state.scores = emptyScores();
     state.history = [];
     state.orders = makeOrders();
@@ -1322,46 +1302,32 @@
     render();
   }
 
-  function chooseAction(index) {
-    const options = currentScene().actionOptions;
+  function chooseOption(index) {
+    const options = currentScene().options;
     if (!Number.isInteger(index) || !options[index]) {
       return;
     }
-    state.pendingAction = index;
-    state.pendingSpeech = null;
-    state.view = 'speech';
-    render();
-  }
-
-  function chooseSpeech(index) {
-    const options = currentScene().speechOptions;
-    if (!Number.isInteger(index) || !options[index]) {
-      return;
-    }
-    state.pendingSpeech = index;
-    state.view = 'reaction';
+    state.pendingOption = index;
+    state.view = 'feedback';
     render();
   }
 
   function commitScene() {
     const scene = currentScene();
-    const action = scene.actionOptions[state.pendingAction];
-    const speech = scene.speechOptions[state.pendingSpeech];
-    if (!action || !speech) {
+    const option = scene.options[state.pendingOption];
+    if (!option) {
       return;
     }
     DIM_ORDER.forEach((key) => {
-      state.scores[key] += action.scores[key] + speech.scores[key];
+      state.scores[key] += option.scores[key] || 0;
     });
     state.history.push({
       sceneIndex: state.sceneIndex,
-      action,
-      speech
+      option
     });
     if (state.sceneIndex < SCENES.length - 1) {
       state.sceneIndex += 1;
-      state.pendingAction = null;
-      state.pendingSpeech = null;
+      state.pendingOption = null;
       state.view = 'intro';
     } else {
       state.result = buildResult();
@@ -1369,16 +1335,9 @@
     }
   }
 
-  function backToAction() {
-    state.pendingAction = null;
-    state.pendingSpeech = null;
-    state.view = 'action';
-    render();
-  }
-
-  function backToSpeech() {
-    state.pendingSpeech = null;
-    state.view = 'speech';
+  function backToChoice() {
+    state.pendingOption = null;
+    state.view = 'choice';
     render();
   }
 
@@ -1416,26 +1375,18 @@
   }
 
   function render() {
-    if (
-      (state.view === 'speech' || state.view === 'reaction') &&
-      state.pendingAction === null
-    ) {
-      state.view = 'action';
-    }
-    if (state.view === 'reaction' && state.pendingSpeech === null) {
-      state.view = 'speech';
+    if (state.view === 'feedback' && state.pendingOption === null) {
+      state.view = 'choice';
     }
     syncBodyScene();
     if (state.view === 'home') {
       renderHome();
     } else if (state.view === 'intro') {
       renderIntro();
-    } else if (state.view === 'action') {
-      renderAction();
-    } else if (state.view === 'speech') {
-      renderSpeech();
-    } else if (state.view === 'reaction') {
-      renderReaction();
+    } else if (state.view === 'choice') {
+      renderChoice();
+    } else if (state.view === 'feedback') {
+      renderFeedback();
     } else if (state.view === 'result') {
       renderResult();
     }
@@ -1515,29 +1466,20 @@
       runFlow(startGame);
       return;
     }
-    if (action === 'to-action') {
+    if (action === 'to-choice') {
       runFlow(() => {
-        state.view = 'action';
+        state.view = 'choice';
         render();
       });
       return;
     }
-    if (action === 'choose-action') {
+    if (action === 'choose-option') {
       const index = Number(target.dataset.index);
-      runFlow(() => chooseAction(index));
+      runFlow(() => chooseOption(index));
       return;
     }
-    if (action === 'back-action') {
-      runFlow(backToAction);
-      return;
-    }
-    if (action === 'choose-speech') {
-      const index = Number(target.dataset.index);
-      runFlow(() => chooseSpeech(index));
-      return;
-    }
-    if (action === 'back-speech') {
-      runFlow(backToSpeech);
+    if (action === 'back-choice') {
+      runFlow(backToChoice);
       return;
     }
     if (action === 'next') {

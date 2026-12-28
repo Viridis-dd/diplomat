@@ -509,7 +509,7 @@ h3 {
   margin: 8px 0 10px;
   color: var(--ink);
   font-family: var(--font-serif);
-  font-size: clamp(3.55rem, 8.2vw, 6.7rem);
+  font-size: clamp(2.85rem, 5.8vw, 4.95rem);
   font-weight: 700;
   line-height: 1.04;
   letter-spacing: 0.02em;
@@ -1145,6 +1145,16 @@ h3 {
 .echo-outcome p + p {
   margin-top: 10px;
   color: var(--muted);
+}
+
+.echo-knowledge {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(244, 239, 228, 0.08);
+}
+
+.echo-knowledge .chips {
+  margin-top: 2px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1949,7 +1959,7 @@ body.modal-open {
   }
 
   .hero-title {
-    font-size: clamp(3.15rem, 16vw, 4.6rem);
+    font-size: clamp(2.4rem, 11.8vw, 3.3rem);
   }
 
   .hero-desc {
